@@ -23,6 +23,7 @@ Route::get('/reservasi', [ReservasiController::class, 'create'])->name('reservas
 Route::post('/reservasi', [ReservasiController::class, 'store'])->name('reservasi.store');
 Route::get('/reservasi/cek', [ReservasiController::class, 'cek'])->name('reservasi.cek');
 Route::get('/reservasi/{kode}', [ReservasiController::class, 'show'])->name('reservasi.show');
+Route::post('/reservasi/{kode}/pembayaran', [ReservasiController::class, 'uploadPembayaran'])->name('reservasi.pembayaran');
 
 // ==========================================
 // 2. AUTENTIKASI (Guest Only & Logout)
@@ -62,5 +63,6 @@ Route::middleware(['auth', 'role:admin'])
 
         Route::get('/reservasi', [AdminReservasiController::class, 'index'])->name('reservasi.index');
         Route::patch('/reservasi/{reservasi}/status', [AdminReservasiController::class, 'updateStatus'])->name('reservasi.status');
+        Route::patch('/reservasi/{reservasi}/pembayaran', [AdminReservasiController::class, 'updatePembayaran'])->name('reservasi.pembayaran');
         Route::delete('/reservasi/{reservasi}', [AdminReservasiController::class, 'destroy'])->name('reservasi.destroy');
     });

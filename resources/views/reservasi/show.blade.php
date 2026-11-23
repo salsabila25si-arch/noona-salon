@@ -10,17 +10,27 @@
             <h1 class="font-serif text-3xl font-bold text-noona-dark mt-2">{{ $reservasi->kode }}</h1>
             <p class="text-xs text-noona-muted mt-1">Simpan kode ini untuk mengecek status reservasi Anda</p>
 
-            <div class="mt-4">
+            <div class="mt-4 flex flex-wrap justify-center gap-2">
                 @php
                     $badgeColor = match($reservasi->status) {
                         'Menunggu' => 'bg-amber-100 text-amber-800',
                         'Dikonfirmasi' => 'bg-blue-100 text-blue-800',
                         'Selesai' => 'bg-emerald-100 text-emerald-800',
                         'Batal' => 'bg-red-100 text-red-800',
+                        default => 'bg-gray-100 text-gray-800',
+                    };
+
+                    $payBadgeColor = match($reservasi->status_pembayaran ?? 'Belum Lunas') {
+                        'Lunas' => 'bg-emerald-100 text-emerald-800',
+                        'Menunggu Verifikasi' => 'bg-amber-100 text-amber-800',
+                        default => 'bg-rose-100 text-noona-rose',
                     };
                 @endphp
                 <span class="px-4 py-1.5 rounded-full text-xs font-bold {{ $badgeColor }}">
                     Status: {{ $reservasi->status }}
+                </span>
+                <span class="px-4 py-1.5 rounded-full text-xs font-bold {{ $payBadgeColor }}">
+                    Pembayaran: {{ $reservasi->status_pembayaran ?? 'Belum Lunas' }}
                 </span>
             </div>
         </div>
@@ -28,37 +38,85 @@
         <div class="py-6 space-y-3.5 text-sm">
             <div class="flex justify-between">
                 <span class="text-noona-muted">Nama Pelanggan</span>
-                <span class="font-semibold">{{ $reservasi->nama_pelanggan }}</span>
+                <span class="font-semibold text-noona-dark">{{ $reservasi->nama_pelanggan }}</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-noona-muted">No. HP</span>
-                <span class="font-semibold">{{ $reservasi->no_hp }}</span>
+                <span class="font-semibold text-noona-dark">{{ $reservasi->no_hp }}</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-noona-muted">Layanan</span>
-                <span class="font-semibold">{{ $reservasi->layanan->nama }}</span>
+                <span class="font-semibold text-noona-dark">{{ $reservasi->layanan->nama }}</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-noona-muted">Stylist</span>
-                <span class="font-semibold">{{ $reservasi->stylist->nama }}</span>
+                <span class="font-semibold text-noona-dark">{{ $reservasi->stylist->nama ?? 'Bebas / Tersedia' }}</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-noona-muted">Tanggal</span>
-                <span class="font-semibold">{{ \Carbon\Carbon::parse($reservasi->tanggal)->translatedFormat('d F Y') }}</span>
+                <span class="font-semibold text-noona-dark">{{ \Carbon\Carbon::parse($reservasi->tanggal)->translatedFormat('d F Y') }}</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-noona-muted">Waktu</span>
-                <span class="font-semibold">{{ substr($reservasi->jam_mulai, 0, 5) }} – {{ substr($reservasi->jam_selesai, 0, 5) }} WIB</span>
+                <span class="font-semibold text-noona-dark">{{ substr($reservasi->jam_mulai, 0, 5) }} – {{ substr($reservasi->jam_selesai, 0, 5) }} WIB</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-noona-muted">Metode Pembayaran</span>
+                <span class="font-semibold text-noona-dark">{{ $reservasi->metode_pembayaran ?? 'Bayar di Salon' }}</span>
             </div>
             <div class="flex justify-between border-t border-gray-100 pt-3">
-                <span class="text-noona-muted">Estimasi Biaya</span>
+                <span class="text-noona-muted">Total Biaya</span>
                 <span class="font-bold text-base text-noona-rose">Rp {{ number_format($reservasi->layanan->harga, 0, ',', '.') }}</span>
             </div>
             @if($reservasi->catatan)
                 <div class="pt-2">
                     <span class="text-noona-muted block mb-1">Catatan:</span>
-                    <p class="bg-noona-cream p-3 rounded-xl text-xs">{{ $reservasi->catatan }}</p>
+                    <p class="bg-noona-cream p-3 rounded-xl text-xs text-noona-dark">{{ $reservasi->catatan }}</p>
                 </div>
+            @endif
+        </div>
+
+        {{-- SEKSI PEMBAYARAN & UPLOAD BUKTI --}}
+        <div class="border-t border-dashed border-gray-200 pt-6 pb-4">
+            <h2 class="font-serif text-lg font-bold text-noona-dark">Konfirmasi Pembayaran</h2>
+            <p class="text-xs text-noona-muted mt-0.5">Pilih pembayaran langsung di salon atau transfer/QRIS dengan melampirkan bukti bayar.</p>
+
+            @if($reservasi->bukti_pembayaran)
+                <div class="mt-4 bg-noona-cream p-4 rounded-2xl">
+                    <p class="text-xs font-semibold text-noona-dark mb-2">Bukti Pembayaran Terunggah ({{ $reservasi->metode_pembayaran }}):</p>
+                    <a href="{{ asset('storage/' . $reservasi->bukti_pembayaran) }}" target="_blank" class="inline-block">
+                        <img src="{{ asset('storage/' . $reservasi->bukti_pembayaran) }}" alt="Bukti Pembayaran" class="h-40 rounded-xl border border-noona-blush object-cover hover:opacity-90 transition">
+                    </a>
+                    <p class="text-[11px] text-noona-muted mt-1">Klik gambar untuk memperbesar</p>
+                </div>
+            @endif
+
+            @if(($reservasi->status_pembayaran ?? 'Belum Lunas') !== 'Lunas' && $reservasi->status !== 'Batal')
+                <form action="{{ route('reservasi.pembayaran', $reservasi->kode) }}" method="POST" enctype="multipart/form-data" class="mt-4 space-y-4">
+                    @csrf
+                    <div>
+                        <label class="block text-xs font-semibold text-noona-dark mb-1.5">Metode Pembayaran</label>
+                        <select name="metode_pembayaran" class="w-full rounded-xl border-noona-blush bg-noona-cream/40 text-sm text-noona-dark focus:border-noona-rose focus:ring-noona-rose">
+                            <option value="Bayar di Salon" {{ ($reservasi->metode_pembayaran ?? '') === 'Bayar di Salon' ? 'selected' : '' }}>Bayar di Salon (Cash / Debit di Kasir)</option>
+                            <option value="Transfer Bank" {{ ($reservasi->metode_pembayaran ?? '') === 'Transfer Bank' ? 'selected' : '' }}>Transfer Bank (BCA 1234567890 a.n Noona Salon)</option>
+                            <option value="QRIS" {{ ($reservasi->metode_pembayaran ?? '') === 'QRIS' ? 'selected' : '' }}>QRIS Noona Salon</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-noona-dark mb-1.5">
+                            Unggah Bukti Transfer / QRIS <span class="font-normal text-noona-muted">(Wajib jika non-tunai, JPG/PNG maks 2MB)</span>
+                        </label>
+                        <input type="file" name="bukti_pembayaran" accept="image/*" class="w-full text-xs text-noona-muted file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-noona-blush file:text-noona-rose hover:file:opacity-90 cursor-pointer">
+                        @error('bukti_pembayaran')
+                            <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-noona-rose hover:opacity-95 text-white font-semibold text-sm transition shadow-sm">
+                        Simpan Konfirmasi Pembayaran
+                    </button>
+                </form>
             @endif
         </div>
 

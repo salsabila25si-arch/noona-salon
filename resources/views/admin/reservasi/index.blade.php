@@ -45,7 +45,8 @@
                     <th class="px-5 py-3.5">Pelanggan</th>
                     <th class="px-5 py-3.5">Layanan & Stylist</th>
                     <th class="px-5 py-3.5">Jadwal</th>
-                    <th class="px-5 py-3.5">Ubah Status</th>
+                    <th class="px-5 py-3.5">Pembayaran</th>
+                    <th class="px-5 py-3.5">Status Reservasi</th>
                     <th class="px-5 py-3.5 text-right">Hapus</th>
                 </tr>
             </thead>
@@ -62,11 +63,31 @@
                         </td>
                         <td class="px-5 py-4">
                             <p class="font-medium">{{ $item->layanan->nama }}</p>
-                            <p class="text-xs text-noona-muted">Stylist: {{ $item->stylist->nama }}</p>
+                            <p class="text-xs text-noona-muted">Stylist: {{ $item->stylist->nama ?? '-' }}</p>
+                            <p class="text-xs font-semibold text-noona-rose mt-0.5">Rp {{ number_format($item->layanan->harga, 0, ',', '.') }}</p>
                         </td>
                         <td class="px-5 py-4">
                             <p class="font-medium">{{ $item->tanggal }}</p>
                             <p class="text-xs text-noona-muted">{{ substr($item->jam_mulai, 0, 5) }} - {{ substr($item->jam_selesai, 0, 5) }} WIB</p>
+                        </td>
+                        <td class="px-5 py-4 space-y-1.5">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-medium text-noona-dark">{{ $item->metode_pembayaran ?? 'Bayar di Salon' }}</span>
+                                @if($item->bukti_pembayaran)
+                                    <a href="{{ asset('storage/' . $item->bukti_pembayaran) }}" target="_blank" class="text-[11px] font-semibold text-noona-rose underline hover:text-noona-dark">
+                                        Lihat Bukti
+                                    </a>
+                                @endif
+                            </div>
+                            <form action="{{ route('admin.reservasi.pembayaran', $item) }}" method="POST">
+                                @csrf
+                                @method('PATCH')
+                                <select name="status_pembayaran" onchange="this.form.submit()" class="px-2.5 py-1 rounded-xl border border-gray-300 text-xs font-semibold outline-none {{ ($item->status_pembayaran ?? '') === 'Lunas' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (($item->status_pembayaran ?? '') === 'Menunggu Verifikasi' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-gray-50 text-gray-700') }}">
+                                    @foreach(['Belum Lunas', 'Menunggu Verifikasi', 'Lunas'] as $sp)
+                                        <option value="{{ $sp }}" {{ ($item->status_pembayaran ?? 'Belum Lunas') === $sp ? 'selected' : '' }}>{{ $sp }}</option>
+                                    @endforeach
+                                </select>
+                            </form>
                         </td>
                         <td class="px-5 py-4">
                             <form action="{{ route('admin.reservasi.status', $item) }}" method="POST" class="flex items-center gap-2">
@@ -89,7 +110,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-10 text-center text-noona-muted">Tidak ada data reservasi ditemukan.</td>
+                        <td colspan="7" class="px-6 py-10 text-center text-noona-muted">Tidak ada data reservasi ditemukan.</td>
                     </tr>
                 @endforelse
             </tbody>

@@ -12,18 +12,21 @@ class Reservasi extends Model
 
     protected $table = 'reservasi';
     protected $fillable = [
-        'kode',
-        'layanan_id',
-        'stylist_id',
-        'user_id',
-        'nama_pelanggan',
-        'no_hp',
-        'tanggal',
-        'jam_mulai',
-        'jam_selesai',
-        'status',
-        'catatan',
-    ];
+    'kode',
+    'layanan_id',
+    'stylist_id',
+    'user_id',
+    'nama_pelanggan',
+    'no_hp',
+    'tanggal',
+    'jam_mulai',
+    'jam_selesai',
+    'status',
+    'metode_pembayaran',
+    'bukti_pembayaran',
+    'status_pembayaran',   
+    'catatan',
+];
 
     public function layanan()
     {

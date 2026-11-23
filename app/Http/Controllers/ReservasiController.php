@@ -8,6 +8,7 @@ use App\Models\Stylist;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ReservasiController extends Controller
@@ -21,7 +22,7 @@ class ReservasiController extends Controller
         return view('reservasi.create', compact('layanans', 'stylists', 'selectedLayananId'));
     }
 
-public function store(Request $request)
+    public function store(Request $request)
     {
         $validated = $request->validate([
             'layanan_id' => ['required', 'exists:layanan,id'],
@@ -53,25 +54,27 @@ public function store(Request $request)
             'jam_selesai' => $jamSelesai,
             'catatan' => $validated['catatan'] ?? null,
             'status' => 'Menunggu',
+            'metode_pembayaran' => 'Bayar di Salon',
+            'status_pembayaran' => 'Belum Lunas',
         ]);
 
         return redirect()->route('reservasi.show', $reservasi->kode)
             ->with('success', 'Reservasi berhasil dibuat!');
     }
 
-   public function cek(Request $request)
-{
-    $reservasi = null;
+    public function cek(Request $request)
+    {
+        $reservasi = null;
 
-    if ($request->filled('kode')) {
-        $kode = strtoupper(trim($request->query('kode')));
-        $reservasi = Reservasi::with(['layanan', 'stylist'])
-            ->where('kode', $kode)
-            ->first();
+        if ($request->filled('kode')) {
+            $kode = strtoupper(trim($request->query('kode')));
+            $reservasi = Reservasi::with(['layanan', 'stylist'])
+                ->where('kode', $kode)
+                ->first();
+        }
+
+        return view('reservasi.cek', compact('reservasi'));
     }
-
-    return view('reservasi.cek', compact('reservasi'));
-}
 
     public function show($kode)
     {
@@ -80,6 +83,37 @@ public function store(Request $request)
             ->firstOrFail();
 
         return view('reservasi.show', compact('reservasi'));
+    }
+
+    public function uploadPembayaran(Request $request, $kode)
+    {
+        $reservasi = Reservasi::where('kode', $kode)->firstOrFail();
+
+        $request->validate([
+            'metode_pembayaran' => ['required', 'in:Bayar di Salon,Transfer Bank,QRIS'],
+            'bukti_pembayaran' => ['required_unless:metode_pembayaran,Bayar di Salon', 'nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+        ], [
+            'bukti_pembayaran.required_unless' => 'Silakan unggah bukti transfer/QRIS (JPG/PNG maks 2MB).',
+        ]);
+
+        $data = [
+            'metode_pembayaran' => $request->metode_pembayaran,
+        ];
+
+        if ($request->hasFile('bukti_pembayaran')) {
+            if ($reservasi->bukti_pembayaran && Storage::disk('public')->exists($reservasi->bukti_pembayaran)) {
+                Storage::disk('public')->delete($reservasi->bukti_pembayaran);
+            }
+
+            $data['bukti_pembayaran'] = $request->file('bukti_pembayaran')->store('bukti-pembayaran', 'public');
+            $data['status_pembayaran'] = 'Menunggu Verifikasi';
+        } else {
+            $data['status_pembayaran'] = 'Belum Lunas';
+        }
+
+        $reservasi->update($data);
+
+        return back()->with('success', 'Konfirmasi pembayaran berhasil disimpan!');
     }
 
     public function riwayat()
