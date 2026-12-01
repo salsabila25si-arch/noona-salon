@@ -96,11 +96,36 @@
                     @csrf
                     <div>
                         <label class="block text-xs font-semibold text-noona-dark mb-1.5">Metode Pembayaran</label>
-                        <select name="metode_pembayaran" class="w-full rounded-xl border-noona-blush bg-noona-cream/40 text-sm text-noona-dark focus:border-noona-rose focus:ring-noona-rose">
+                        <select id="metode_pembayaran" name="metode_pembayaran" class="w-full rounded-xl border-noona-blush bg-noona-cream/40 text-sm text-noona-dark focus:border-noona-rose focus:ring-noona-rose">
                             <option value="Bayar di Salon" {{ ($reservasi->metode_pembayaran ?? '') === 'Bayar di Salon' ? 'selected' : '' }}>Bayar di Salon (Cash / Debit di Kasir)</option>
                             <option value="Transfer Bank" {{ ($reservasi->metode_pembayaran ?? '') === 'Transfer Bank' ? 'selected' : '' }}>Transfer Bank (BCA 1234567890 a.n Noona Salon)</option>
                             <option value="QRIS" {{ ($reservasi->metode_pembayaran ?? '') === 'QRIS' ? 'selected' : '' }}>QRIS Noona Salon</option>
                         </select>
+                        @error('metode_pembayaran')
+                            <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    {{-- KOTAK QRIS & COUNTDOWN 24 JAM --}}
+                    <div id="qris-box" class="hidden p-5 bg-noona-cream/70 border border-noona-blush rounded-2xl text-center">
+                        <p class="text-sm font-bold text-noona-dark">Scan Kode QRIS Noona Salon</p>
+                        <p class="text-xs text-noona-muted mt-0.5 mb-3">
+                            Total Bayar: <span class="font-bold text-noona-rose">Rp {{ number_format($reservasi->layanan->harga, 0, ',', '.') }}</span>
+                        </p>
+
+                        <div class="inline-block px-4 py-1.5 mb-4 rounded-full bg-noona-rose text-white font-mono text-xs font-bold tracking-wider">
+                            Batas Waktu: <span id="qris-countdown">24:00:00</span>
+                        </div>
+
+                        <div class="flex justify-center">
+                            <img src="/images/qris-noona.jpg"
+                                 alt="QRIS Noona Salon"
+                                 class="w-56 h-56 object-contain bg-white p-2.5 rounded-2xl border border-noona-blush shadow-sm">
+                        </div>
+
+                        <p class="text-[11px] text-noona-muted mt-3">
+                            Selesaikan pembayaran dalam 24 jam sejak reservasi dibuat, lalu unggah bukti bayar di bawah ini.
+                        </p>
                     </div>
 
                     <div>
@@ -113,7 +138,7 @@
                         @enderror
                     </div>
 
-                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-noona-rose hover:opacity-95 text-white font-semibold text-sm transition shadow-sm">
+                    <button id="btn-submit-pembayaran" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-noona-rose hover:opacity-95 text-white font-semibold text-sm transition shadow-sm">
                         Simpan Konfirmasi Pembayaran
                     </button>
                 </form>
@@ -126,4 +151,71 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const metodeSelect = document.getElementById('metode_pembayaran');
+    const qrisBox = document.getElementById('qris-box');
+    const countdownEl = document.getElementById('qris-countdown');
+    const submitBtn = document.getElementById('btn-submit-pembayaran');
+
+    // Batas waktu 24 jam sejak reservasi dibuat
+    const createdAt = new Date("{{ $reservasi->created_at->toIso8601String() }}").getTime();
+    const deadline = createdAt + (24 * 60 * 60 * 1000);
+
+    function toggleQrisBox() {
+        if (!metodeSelect || !qrisBox) return;
+        const isQris = metodeSelect.value === 'QRIS';
+
+        if (isQris) {
+            qrisBox.classList.remove('hidden');
+        } else {
+            qrisBox.classList.add('hidden');
+        }
+        updateCountdown();
+    }
+
+    function updateCountdown() {
+        if (!countdownEl) return;
+        const now = new Date().getTime();
+        const distance = deadline - now;
+        const isQris = metodeSelect && metodeSelect.value === 'QRIS';
+
+        if (distance <= 0) {
+            countdownEl.textContent = "WAKTU HABIS (EXPIRED)";
+            if (submitBtn) {
+                if (isQris) {
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                } else {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }
+            return;
+        }
+
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+
+        const hours = Math.floor(distance / (1000 * 60 * 60));
+        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+        countdownEl.textContent =
+            String(hours).padStart(2, '0') + ":" +
+            String(minutes).padStart(2, '0') + ":" +
+            String(seconds).padStart(2, '0');
+    }
+
+    if (metodeSelect) {
+        metodeSelect.addEventListener('change', toggleQrisBox);
+        toggleQrisBox();
+    }
+
+    setInterval(updateCountdown, 1000);
+});
+</script>
 @endsection

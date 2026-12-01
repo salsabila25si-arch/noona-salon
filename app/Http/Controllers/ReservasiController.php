@@ -89,6 +89,13 @@ class ReservasiController extends Controller
     {
         $reservasi = Reservasi::where('kode', $kode)->firstOrFail();
 
+        // Tolak pembayaran QRIS jika sudah melewati batas waktu 24 jam sejak reservasi dibuat
+        if ($request->metode_pembayaran === 'QRIS' && $reservasi->created_at->copy()->addHours(24)->isPast()) {
+            return back()->withErrors([
+                'metode_pembayaran' => 'Batas waktu pembayaran QRIS (24 jam) telah berakhir. Silakan pilih Bayar di Salon atau buat reservasi baru.',
+            ]);
+        }
+
         $request->validate([
             'metode_pembayaran' => ['required', 'in:Bayar di Salon,Transfer Bank,QRIS'],
             'bukti_pembayaran' => ['required_unless:metode_pembayaran,Bayar di Salon', 'nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
