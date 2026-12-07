@@ -27,7 +27,7 @@
                     };
 
                     // Nomor WhatsApp Admin (format 628...)
-                    $waAdmin = '6281234567890';
+                    $waAdmin = '6282384784764';
                     $pesanWa = "Halo Admin Noona Salon, saya ingin konfirmasi reservasi:\n\n"
                         . "• Kode Booking: *{$reservasi->kode}*\n"
                         . "• Nama: {$reservasi->nama_pelanggan}\n"
@@ -37,7 +37,7 @@
                         . "• Metode Bayar: " . ($reservasi->metode_pembayaran ?? 'Bayar di Salon') . "\n"
                         . "• Status Bayar: " . ($reservasi->status_pembayaran ?? 'Belum Lunas') . "\n\n"
                         . "Mohon dicek ya, terima kasih!";
-                    $waUrl = "https://wa.me/{$waAdmin}?text=" . urlencode($pesanWa);
+                    $waUrl = "https://api.whatsapp.com/send?phone={$waAdmin}&text=" . rawurlencode($pesanWa);
                 @endphp
                 <span class="px-4 py-1.5 rounded-full text-xs font-bold {{ $badgeColor }}">
                     Status: {{ $reservasi->status }}
