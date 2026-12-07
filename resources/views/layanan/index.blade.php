@@ -47,9 +47,17 @@
                         <p class="text-lg font-bold text-noona-rose">Rp {{ number_format($layanan->harga, 0, ',', '.') }}</p>
                         <p class="text-xs text-noona-muted">Durasi: {{ $layanan->durasi_menit }} menit</p>
                     </div>
-                    <a href="{{ route('reservasi.create', ['layanan_id' => $layanan->id]) }}" class="bg-noona-rose hover:bg-noona-dark text-white text-xs font-semibold px-5 py-2.5 rounded-full transition">
-                        Booking
-                    </a>
+                    @auth
+                        @if(auth()->user()->role === 'pelanggan')
+                            <a href="{{ route('reservasi.create', ['layanan_id' => $layanan->id]) }}" class="bg-noona-rose hover:bg-noona-dark text-white text-xs font-semibold px-5 py-2.5 rounded-full transition">
+                                Booking
+                            </a>
+                        @endif
+                    @else
+                        <a href="{{ route('login') }}" class="bg-noona-blush hover:bg-noona-rose text-noona-dark hover:text-white text-xs font-semibold px-4 py-2.5 rounded-full transition">
+                            Login untuk Booking
+                        </a>
+                    @endauth
                 </div>
             </div>
         @empty

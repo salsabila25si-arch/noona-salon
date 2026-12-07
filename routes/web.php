@@ -12,18 +12,11 @@ use App\Http\Controllers\ReservasiController;
 use Illuminate\Support\Facades\Route;
 
 // ==========================================
-// 1. HALAMAN PUBLIK (Bisa diakses semua pengunjung)
+// 1. HALAMAN PUBLIK (Guest hanya bisa melihat katalog)
 // ==========================================
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/layanan', [HomeController::class, 'layanan'])->name('layanan.index');
 Route::get('/galeri', [HomeController::class, 'galeri'])->name('galeri.index');
-
-// Reservasi & Cek Kode Booking (Bisa untuk Guest maupun Pelanggan Login)
-Route::get('/reservasi', [ReservasiController::class, 'create'])->name('reservasi.create');
-Route::post('/reservasi', [ReservasiController::class, 'store'])->name('reservasi.store');
-Route::get('/reservasi/cek', [ReservasiController::class, 'cek'])->name('reservasi.cek');
-Route::get('/reservasi/{kode}', [ReservasiController::class, 'show'])->name('reservasi.show');
-Route::post('/reservasi/{kode}/pembayaran', [ReservasiController::class, 'uploadPembayaran'])->name('reservasi.pembayaran');
 
 // ==========================================
 // 2. AUTENTIKASI (Guest Only & Logout)
@@ -40,9 +33,15 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 // ==========================================
-// 3. AREA PELANGGAN LOGIN (Riwayat & Batal Booking)
+// 3. AREA PELANGGAN LOGIN (Booking, Pembayaran, Riwayat & Batal)
 // ==========================================
 Route::middleware(['auth', 'role:pelanggan'])->group(function () {
+    Route::get('/reservasi', [ReservasiController::class, 'create'])->name('reservasi.create');
+    Route::post('/reservasi', [ReservasiController::class, 'store'])->name('reservasi.store');
+    Route::get('/reservasi/cek', [ReservasiController::class, 'cek'])->name('reservasi.cek');
+    Route::get('/reservasi/{kode}', [ReservasiController::class, 'show'])->name('reservasi.show');
+    Route::post('/reservasi/{kode}/pembayaran', [ReservasiController::class, 'uploadPembayaran'])->name('reservasi.pembayaran');
+
     Route::get('/riwayat-reservasi', [ReservasiController::class, 'riwayat'])->name('reservasi.riwayat');
     Route::patch('/reservasi/{kode}/batal', [ReservasiController::class, 'batal'])->name('reservasi.batal');
 });
