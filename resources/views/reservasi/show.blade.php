@@ -25,6 +25,19 @@
                         'Menunggu Verifikasi' => 'bg-amber-100 text-amber-800',
                         default => 'bg-rose-100 text-noona-rose',
                     };
+
+                    // Nomor WhatsApp Admin (format 628...)
+                    $waAdmin = '6281234567890';
+                    $pesanWa = "Halo Admin Noona Salon, saya ingin konfirmasi reservasi:\n\n"
+                        . "• Kode Booking: *{$reservasi->kode}*\n"
+                        . "• Nama: {$reservasi->nama_pelanggan}\n"
+                        . "• Layanan: {$reservasi->layanan->nama}\n"
+                        . "• Stylist: " . ($reservasi->stylist->nama ?? 'Bebas / Tersedia') . "\n"
+                        . "• Jadwal: " . \Carbon\Carbon::parse($reservasi->tanggal)->translatedFormat('d F Y') . " (" . substr($reservasi->jam_mulai, 0, 5) . " WIB)\n"
+                        . "• Metode Bayar: " . ($reservasi->metode_pembayaran ?? 'Bayar di Salon') . "\n"
+                        . "• Status Bayar: " . ($reservasi->status_pembayaran ?? 'Belum Lunas') . "\n\n"
+                        . "Mohon dicek ya, terima kasih!";
+                    $waUrl = "https://wa.me/{$waAdmin}?text=" . urlencode($pesanWa);
                 @endphp
                 <span class="px-4 py-1.5 rounded-full text-xs font-bold {{ $badgeColor }}">
                     Status: {{ $reservasi->status }}
@@ -182,6 +195,19 @@
                     </button>
                 </form>
             @endif
+
+            {{-- TOMBOL KONFIRMASI WHATSAPP ADMIN --}}
+            @if($reservasi->status !== 'Batal')
+                <div class="mt-4">
+                    <a href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer"
+                       class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition shadow-sm flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 fill-current" viewBox="0 0 24 24">
+                            <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/>
+                        </svg>
+                        Konfirmasi via WhatsApp Admin
+                    </a>
+                </div>
+            @endif
         </div>
 
         <div class="pt-4 border-t border-gray-100 flex justify-between items-center">
@@ -201,7 +227,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const copyRekBtn = document.getElementById('btn-copy-rek');
     const noRekEl = document.getElementById('no-rekening');
 
-    // Elemen Preview Bukti Bayar
     const fileInput = document.getElementById('input-bukti-bayar');
     const previewContainer = document.getElementById('preview-container');
     const previewImage = document.getElementById('preview-image');
@@ -209,7 +234,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const removePreviewBtn = document.getElementById('btn-remove-preview');
     const fileErrorMsg = document.getElementById('file-error-msg');
 
-    // Batas waktu 24 jam sejak reservasi dibuat
     const createdAt = new Date("{{ $reservasi->created_at->toIso8601String() }}").getTime();
     const deadline = createdAt + (24 * 60 * 60 * 1000);
 
@@ -261,7 +285,6 @@ document.addEventListener('DOMContentLoaded', function () {
             String(seconds).padStart(2, '0');
     }
 
-    // Fitur salin nomor rekening ke clipboard
     if (copyRekBtn && noRekEl) {
         copyRekBtn.addEventListener('click', function () {
             const rekText = noRekEl.textContent.trim();
@@ -277,7 +300,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Fitur preview gambar bukti bayar & validasi ukuran 2MB
     if (fileInput && previewContainer && previewImage) {
         fileInput.addEventListener('change', function () {
             if (fileErrorMsg) {
@@ -292,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            const maxSize = 2 * 1024 * 1024; // 2MB
+            const maxSize = 2 * 1024 * 1024;
             if (file.size > maxSize) {
                 if (fileErrorMsg) {
                     fileErrorMsg.textContent = 'Ukuran gambar terlalu besar (maksimal 2MB). Silakan pilih file lain.';
