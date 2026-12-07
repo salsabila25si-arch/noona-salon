@@ -157,7 +157,21 @@
                         <label class="block text-xs font-semibold text-noona-dark mb-1.5">
                             Unggah Bukti Transfer / QRIS <span class="font-normal text-noona-muted">(Wajib jika non-tunai, JPG/PNG maks 2MB)</span>
                         </label>
-                        <input type="file" name="bukti_pembayaran" accept="image/*" class="w-full text-xs text-noona-muted file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-noona-blush file:text-noona-rose hover:file:opacity-90 cursor-pointer">
+                        <input id="input-bukti-bayar" type="file" name="bukti_pembayaran" accept="image/jpeg,image/png,image/jpg,image/webp" class="w-full text-xs text-noona-muted file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-noona-blush file:text-noona-rose hover:file:opacity-90 cursor-pointer">
+                        
+                        <p id="file-error-msg" class="hidden text-xs text-red-600 mt-1.5"></p>
+
+                        {{-- KOTAK PREVIEW BUKTI PEMBAYARAN SEBELUM UPLOAD --}}
+                        <div id="preview-container" class="hidden mt-3 p-3.5 bg-noona-cream/60 border border-noona-blush rounded-2xl">
+                            <div class="flex items-center justify-between mb-2">
+                                <span id="preview-filename" class="text-xs font-semibold text-noona-dark truncate max-w-[240px]">Pratinjau Bukti Bayar</span>
+                                <button type="button" id="btn-remove-preview" class="text-xs font-semibold text-red-600 hover:underline">
+                                    Hapus File
+                                </button>
+                            </div>
+                            <img id="preview-image" src="#" alt="Pratinjau Bukti Pembayaran" class="max-h-56 w-auto mx-auto rounded-xl border border-noona-blush object-contain bg-white">
+                        </div>
+
                         @error('bukti_pembayaran')
                             <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
                         @enderror
@@ -186,6 +200,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const submitBtn = document.getElementById('btn-submit-pembayaran');
     const copyRekBtn = document.getElementById('btn-copy-rek');
     const noRekEl = document.getElementById('no-rekening');
+
+    // Elemen Preview Bukti Bayar
+    const fileInput = document.getElementById('input-bukti-bayar');
+    const previewContainer = document.getElementById('preview-container');
+    const previewImage = document.getElementById('preview-image');
+    const previewFilename = document.getElementById('preview-filename');
+    const removePreviewBtn = document.getElementById('btn-remove-preview');
+    const fileErrorMsg = document.getElementById('file-error-msg');
 
     // Batas waktu 24 jam sejak reservasi dibuat
     const createdAt = new Date("{{ $reservasi->created_at->toIso8601String() }}").getTime();
@@ -253,6 +275,56 @@ document.addEventListener('DOMContentLoaded', function () {
                 }, 2000);
             });
         });
+    }
+
+    // Fitur preview gambar bukti bayar & validasi ukuran 2MB
+    if (fileInput && previewContainer && previewImage) {
+        fileInput.addEventListener('change', function () {
+            if (fileErrorMsg) {
+                fileErrorMsg.classList.add('hidden');
+                fileErrorMsg.textContent = '';
+            }
+
+            const file = this.files[0];
+            if (!file) {
+                previewContainer.classList.add('hidden');
+                previewImage.src = '#';
+                return;
+            }
+
+            const maxSize = 2 * 1024 * 1024; // 2MB
+            if (file.size > maxSize) {
+                if (fileErrorMsg) {
+                    fileErrorMsg.textContent = 'Ukuran gambar terlalu besar (maksimal 2MB). Silakan pilih file lain.';
+                    fileErrorMsg.classList.remove('hidden');
+                }
+                this.value = '';
+                previewContainer.classList.add('hidden');
+                previewImage.src = '#';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                previewImage.src = e.target.result;
+                if (previewFilename) {
+                    previewFilename.textContent = file.name;
+                }
+                previewContainer.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        });
+
+        if (removePreviewBtn) {
+            removePreviewBtn.addEventListener('click', function () {
+                fileInput.value = '';
+                previewImage.src = '#';
+                previewContainer.classList.add('hidden');
+                if (fileErrorMsg) {
+                    fileErrorMsg.classList.add('hidden');
+                }
+            });
+        }
     }
 
     if (metodeSelect) {
