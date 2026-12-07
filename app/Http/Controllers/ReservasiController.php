@@ -13,8 +13,24 @@ use Illuminate\Support\Str;
 
 class ReservasiController extends Controller
 {
+    /**
+     * Membatalkan reservasi secara otomatis jika melewati batas 24 jam
+     * dan masih berstatus 'Menunggu' dengan pembayaran 'Belum Lunas'.
+     */
+    private function autoCancelExpired(): void
+    {
+        Reservasi::where('status', 'Menunggu')
+            ->where('status_pembayaran', 'Belum Lunas')
+            ->where('created_at', '<=', Carbon::now()->subHours(24))
+            ->update([
+                'status' => 'Batal',
+            ]);
+    }
+
     public function create(Request $request)
     {
+        $this->autoCancelExpired();
+
         $layanans = Layanan::with('kategori')->get();
         $stylists = Stylist::all();
         $selectedLayananId = $request->query('layanan_id');
@@ -24,6 +40,8 @@ class ReservasiController extends Controller
 
     public function store(Request $request)
     {
+        $this->autoCancelExpired();
+
         $validated = $request->validate([
             'layanan_id' => ['required', 'exists:layanan,id'],
             'stylist_id' => ['nullable', 'exists:stylist,id'],
@@ -47,7 +65,7 @@ class ReservasiController extends Controller
             'user_id' => $user?->id,
             'layanan_id' => $validated['layanan_id'],
             'stylist_id' => $validated['stylist_id'] ?? null,
-            'nama_pelanggan' => $request->input('nama_pelanggan') ?? $request->input('nama_pemesan') ?? $request->input('nama') ?? $user?->name ?? 'Pelanggan',
+            'nama_pelanggan' => $request->input('nama_pelanggan') ?? $request->input('nama_pemesan') ?? $request->input('nama') ?? $user?->nama ?? $user?->name ?? 'Pelanggan',
             'no_hp' => $request->input('no_hp') ?? $request->input('telepon') ?? $user?->no_hp ?? '-',
             'tanggal' => $validated['tanggal'],
             'jam_mulai' => $validated['jam_mulai'],
@@ -64,6 +82,8 @@ class ReservasiController extends Controller
 
     public function cek(Request $request)
     {
+        $this->autoCancelExpired();
+
         $reservasi = null;
 
         if ($request->filled('kode')) {
@@ -78,6 +98,8 @@ class ReservasiController extends Controller
 
     public function show($kode)
     {
+        $this->autoCancelExpired();
+
         $reservasi = Reservasi::with(['layanan', 'stylist'])
             ->where('kode', $kode)
             ->firstOrFail();
@@ -87,12 +109,17 @@ class ReservasiController extends Controller
 
     public function uploadPembayaran(Request $request, $kode)
     {
+        $this->autoCancelExpired();
+
         $reservasi = Reservasi::where('kode', $kode)->firstOrFail();
 
-        // Tolak pembayaran QRIS jika sudah melewati batas waktu 24 jam sejak reservasi dibuat
+        if ($reservasi->status === 'Batal') {
+            return back()->with('error', 'Reservasi ini telah dibatalkan secara otomatis karena melewati batas waktu 24 jam. Silakan buat reservasi baru.');
+        }
+
         if ($request->metode_pembayaran === 'QRIS' && $reservasi->created_at->copy()->addHours(24)->isPast()) {
             return back()->withErrors([
-                'metode_pembayaran' => 'Batas waktu pembayaran QRIS (24 jam) telah berakhir. Silakan pilih Bayar di Salon atau buat reservasi baru.',
+                'metode_pembayaran' => 'Batas waktu pembayaran QRIS (24 jam) telah berakhir. Silakan buat reservasi baru.',
             ]);
         }
 
@@ -125,6 +152,8 @@ class ReservasiController extends Controller
 
     public function riwayat()
     {
+        $this->autoCancelExpired();
+
         $reservasis = Reservasi::with(['layanan', 'stylist'])
             ->where('user_id', Auth::id())
             ->latest()
