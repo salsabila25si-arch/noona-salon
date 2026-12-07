@@ -98,7 +98,7 @@
                         <label class="block text-xs font-semibold text-noona-dark mb-1.5">Metode Pembayaran</label>
                         <select id="metode_pembayaran" name="metode_pembayaran" class="w-full rounded-xl border-noona-blush bg-noona-cream/40 text-sm text-noona-dark focus:border-noona-rose focus:ring-noona-rose">
                             <option value="Bayar di Salon" {{ ($reservasi->metode_pembayaran ?? '') === 'Bayar di Salon' ? 'selected' : '' }}>Bayar di Salon (Cash / Debit di Kasir)</option>
-                            <option value="Transfer Bank" {{ ($reservasi->metode_pembayaran ?? '') === 'Transfer Bank' ? 'selected' : '' }}>Transfer Bank (BCA 1234567890 a.n Noona Salon)</option>
+                            <option value="Transfer Bank" {{ ($reservasi->metode_pembayaran ?? '') === 'Transfer Bank' ? 'selected' : '' }}>Transfer Bank (BCA)</option>
                             <option value="QRIS" {{ ($reservasi->metode_pembayaran ?? '') === 'QRIS' ? 'selected' : '' }}>QRIS Noona Salon</option>
                         </select>
                         @error('metode_pembayaran')
@@ -106,7 +106,23 @@
                         @enderror
                     </div>
 
-                    {{-- KOTAK QRIS & COUNTDOWN 24 JAM --}}
+                    {{-- KOTAK TRANSFER BANK & TOMBOL SALIN REKENING --}}
+                    <div id="transfer-box" class="hidden p-4 bg-noona-cream/70 border border-noona-blush rounded-2xl">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <p class="text-xs font-semibold text-noona-muted">Bank BCA • a.n. Noona Salon</p>
+                                <p id="no-rekening" class="font-mono text-base font-bold text-noona-dark tracking-wide mt-0.5">1234567890</p>
+                                <p class="text-xs text-noona-muted mt-1">
+                                    Nominal: <span class="font-bold text-noona-rose">Rp {{ number_format($reservasi->layanan->harga, 0, ',', '.') }}</span>
+                                </p>
+                            </div>
+                            <button type="button" id="btn-copy-rek" class="px-3.5 py-2 rounded-xl bg-white border border-noona-blush text-xs font-semibold text-noona-rose hover:bg-noona-blush/40 transition shadow-sm shrink-0">
+                                Salin No. Rek
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- KOTAK QRIS, COUNTDOWN 24 JAM & TOMBOL UNDUH QRIS --}}
                     <div id="qris-box" class="hidden p-5 bg-noona-cream/70 border border-noona-blush rounded-2xl text-center">
                         <p class="text-sm font-bold text-noona-dark">Scan Kode QRIS Noona Salon</p>
                         <p class="text-xs text-noona-muted mt-0.5 mb-3">
@@ -117,10 +133,19 @@
                             Batas Waktu: <span id="qris-countdown">24:00:00</span>
                         </div>
 
-                        <div class="flex justify-center">
+                        <div class="flex flex-col items-center">
                             <img src="/images/qris-noona.jpg"
                                  alt="QRIS Noona Salon"
                                  class="w-56 h-56 object-contain bg-white p-2.5 rounded-2xl border border-noona-blush shadow-sm">
+
+                            <a href="/images/qris-noona.jpg"
+                               download="QRIS-Noona-Salon.jpg"
+                               class="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-noona-blush text-xs font-semibold text-noona-rose hover:bg-noona-blush/40 transition shadow-sm">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+                                </svg>
+                                Unduh Kode QRIS
+                            </a>
                         </div>
 
                         <p class="text-[11px] text-noona-muted mt-3">
@@ -156,21 +181,25 @@
 document.addEventListener('DOMContentLoaded', function () {
     const metodeSelect = document.getElementById('metode_pembayaran');
     const qrisBox = document.getElementById('qris-box');
+    const transferBox = document.getElementById('transfer-box');
     const countdownEl = document.getElementById('qris-countdown');
     const submitBtn = document.getElementById('btn-submit-pembayaran');
+    const copyRekBtn = document.getElementById('btn-copy-rek');
+    const noRekEl = document.getElementById('no-rekening');
 
     // Batas waktu 24 jam sejak reservasi dibuat
     const createdAt = new Date("{{ $reservasi->created_at->toIso8601String() }}").getTime();
     const deadline = createdAt + (24 * 60 * 60 * 1000);
 
-    function toggleQrisBox() {
-        if (!metodeSelect || !qrisBox) return;
-        const isQris = metodeSelect.value === 'QRIS';
+    function togglePaymentBoxes() {
+        if (!metodeSelect) return;
+        const val = metodeSelect.value;
 
-        if (isQris) {
-            qrisBox.classList.remove('hidden');
-        } else {
-            qrisBox.classList.add('hidden');
+        if (qrisBox) {
+            qrisBox.classList.toggle('hidden', val !== 'QRIS');
+        }
+        if (transferBox) {
+            transferBox.classList.toggle('hidden', val !== 'Transfer Bank');
         }
         updateCountdown();
     }
@@ -210,9 +239,25 @@ document.addEventListener('DOMContentLoaded', function () {
             String(seconds).padStart(2, '0');
     }
 
+    // Fitur salin nomor rekening ke clipboard
+    if (copyRekBtn && noRekEl) {
+        copyRekBtn.addEventListener('click', function () {
+            const rekText = noRekEl.textContent.trim();
+            navigator.clipboard.writeText(rekText).then(() => {
+                const originalText = copyRekBtn.textContent;
+                copyRekBtn.textContent = 'Tersalin ✓';
+                copyRekBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+                setTimeout(() => {
+                    copyRekBtn.textContent = originalText;
+                    copyRekBtn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+                }, 2000);
+            });
+        });
+    }
+
     if (metodeSelect) {
-        metodeSelect.addEventListener('change', toggleQrisBox);
-        toggleQrisBox();
+        metodeSelect.addEventListener('change', togglePaymentBoxes);
+        togglePaymentBoxes();
     }
 
     setInterval(updateCountdown, 1000);
