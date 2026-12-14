@@ -31,9 +31,8 @@ class ReservasiController extends Controller
     {
         $this->autoCancelExpired();
 
-        $layanans = Layanan::with('kategori')->get();
-        $stylists = Stylist::all();
-        $selectedLayananId = $request->query('layanan_id');
+        $layanans = Layanan::with('kategori')->get();$stylists = Stylist::all();
+        $selectedLayananId =$request->query('layanan_id');
 
         return view('reservasi.create', compact('layanans', 'stylists', 'selectedLayananId'));
     }
@@ -42,7 +41,7 @@ class ReservasiController extends Controller
     {
         $this->autoCancelExpired();
 
-        $validated = $request->validate([
+        $validated =$request->validate([
             'layanan_id' => ['required', 'exists:layanan,id'],
             'stylist_id' => ['nullable', 'exists:stylist,id'],
             'nama_pelanggan' => ['nullable', 'string', 'max:255'],
@@ -54,11 +53,22 @@ class ReservasiController extends Controller
 
         $user = Auth::user();
         $layanan = Layanan::findOrFail($validated['layanan_id']);
-        $jamSelesai = Carbon::parse($validated['jam_mulai'])
-            ->addMinutes($layanan->durasi_menit ?? 60)
-            ->format('H:i');
+        $durasi =$layanan->durasi_menit ?? 60;
 
-        $kode = 'NS-' . strtoupper(Str::random(6));
+        // Validasi jam operasional salon (09:00 - 20:00 WIB)
+        $jamBuka = Carbon::parse($validated['tanggal'] . ' 09:00');
+        $jamTutup = Carbon::parse($validated['tanggal'] . ' 20:00');
+        $waktuMulai = Carbon::parse($validated['tanggal'] . ' ' . $validated['jam_mulai']);$waktuSelesai = $waktuMulai->copy()->addMinutes($durasi);
+
+        if ($waktuMulai->lt($jamBuka) || $waktuSelesai->gt($jamTutup)) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'jam_mulai' => 'Jam reservasi dan estimasi durasi layanan harus berada dalam jam operasional salon (09:00 – 20:00 WIB).',
+                ]);
+        }
+
+        $jamSelesai = $waktuSelesai->format('H:i');$kode = 'NS-' . strtoupper(Str::random(6));
 
         $reservasi = Reservasi::create([
             'kode' => $kode,
@@ -86,9 +96,7 @@ class ReservasiController extends Controller
 
         $reservasi = null;
 
-        if ($request->filled('kode')) {
-            $kode = strtoupper(trim($request->query('kode')));
-            $reservasi = Reservasi::with(['layanan', 'stylist'])
+        if ($request->filled('kode')) {$kode = strtoupper(trim($request->query('kode')));$reservasi = Reservasi::with(['layanan', 'stylist'])
                 ->where('kode', $kode)
                 ->first();
         }
@@ -107,17 +115,17 @@ class ReservasiController extends Controller
         return view('reservasi.show', compact('reservasi'));
     }
 
-    public function uploadPembayaran(Request $request, $kode)
+    public function uploadPembayaran(Request $request,$kode)
     {
         $this->autoCancelExpired();
 
-        $reservasi = Reservasi::where('kode', $kode)->firstOrFail();
+        $reservasi = Reservasi::where('kode',$kode)->firstOrFail();
 
         if ($reservasi->status === 'Batal') {
             return back()->with('error', 'Reservasi ini telah dibatalkan secara otomatis karena melewati batas waktu 24 jam. Silakan buat reservasi baru.');
         }
 
-        if ($request->metode_pembayaran === 'QRIS' && $reservasi->created_at->copy()->addHours(24)->isPast()) {
+        if ($request->metode_pembayaran === 'QRIS' &&$reservasi->created_at->copy()->addHours(24)->isPast()) {
             return back()->withErrors([
                 'metode_pembayaran' => 'Batas waktu pembayaran QRIS (24 jam) telah berakhir. Silakan buat reservasi baru.',
             ]);
@@ -139,8 +147,7 @@ class ReservasiController extends Controller
                 Storage::disk('public')->delete($reservasi->bukti_pembayaran);
             }
 
-            $data['bukti_pembayaran'] = $request->file('bukti_pembayaran')->store('bukti-pembayaran', 'public');
-            $data['status_pembayaran'] = 'Menunggu Verifikasi';
+            $data['bukti_pembayaran'] = $request->file('bukti_pembayaran')->store('bukti-pembayaran', 'public');$data['status_pembayaran'] = 'Menunggu Verifikasi';
         } else {
             $data['status_pembayaran'] = 'Belum Lunas';
         }
@@ -164,12 +171,11 @@ class ReservasiController extends Controller
 
     public function batal($kode)
     {
-        $reservasi = Reservasi::where('kode', $kode)
+        $reservasi = Reservasi::where('kode',$kode)
             ->where('user_id', Auth::id())
             ->firstOrFail();
 
-        if ($reservasi->status === 'Menunggu') {
-            $reservasi->update(['status' => 'Batal']);
+        if ($reservasi->status === 'Menunggu') {$reservasi->update(['status' => 'Batal']);
             return back()->with('success', 'Reservasi berhasil dibatalkan.');
         }
 
