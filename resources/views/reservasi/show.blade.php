@@ -90,7 +90,7 @@
         </div>
 
         {{-- SEKSI PEMBAYARAN & UPLOAD BUKTI --}}
-        <div class="border-t border-dashed border-gray-200 pt-6 pb-4">
+        <div class="no-print border-t border-dashed border-gray-200 pt-6 pb-4">
             <h2 class="font-serif text-lg font-bold text-noona-dark">Konfirmasi Pembayaran</h2>
             <p class="text-xs text-noona-muted mt-0.5">Pilih pembayaran langsung di salon atau transfer/QRIS dengan melampirkan bukti bayar.</p>
 
@@ -210,12 +210,36 @@
             @endif
         </div>
 
-        <div class="pt-4 border-t border-gray-100 flex justify-between items-center">
+        <div class="no-print pt-4 border-t border-gray-100 flex flex-wrap justify-between items-center gap-3">
             <a href="{{ route('home') }}" class="text-sm font-medium text-noona-muted hover:text-noona-dark">← Kembali ke Beranda</a>
+
+            <button type="button" onclick="window.print()"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-noona-cream border border-noona-blush text-xs font-bold text-noona-dark hover:bg-noona-blush/50 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-noona-rose" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                </svg>
+                Cetak / Simpan Struk
+            </button>
+
             <a href="{{ route('reservasi.cek') }}" class="text-sm font-semibold text-noona-rose hover:underline">Cek Kode Lain</a>
         </div>
     </div>
 </div>
+
+<style>
+@media print {
+    nav, footer, .no-print {
+        display: none !important;
+    }
+    body {
+        background: #ffffff !important;
+    }
+    .shadow-sm {
+        box-shadow: none !important;
+        border: 1px solid #e5e7eb !important;
+    }
+}
+</style>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
