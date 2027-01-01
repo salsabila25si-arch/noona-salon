@@ -38,6 +38,83 @@ class ReservasiController extends Controller
         return view('reservasi.create', compact('layanans', 'stylists', 'selectedLayananId'));
     }
 
+    /**
+     * Endpoint API untuk mengecek ketersediaan slot jam secara real-time.
+     */
+    public function cekSlot(Request $request)
+    {
+        $this->autoCancelExpired();
+
+        $tanggal = $request->query('tanggal');
+        $stylistId = $request->query('stylist_id');
+        $layananId = $request->query('layanan_id');
+
+        if (!$tanggal) {
+            return response()->json(['terisi' => []]);
+        }
+
+        // Ambil durasi layanan (default 60 menit jika belum dipilih)
+        $durasi = 60;
+        if ($layananId) {
+            $layanan = Layanan::find($layananId);
+            $durasi = $layanan?->durasi_menit ?? 60;
+        }
+
+        // Daftar slot jam operasional yang bisa dipilih (09:00 - 19:00)
+        $daftarSlot = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'];
+        $jamTutup = Carbon::parse($tanggal . ' 20:00');
+        $now = Carbon::now();
+
+        // Ambil semua reservasi aktif pada tanggal tersebut
+        $query = Reservasi::whereDate('tanggal', $tanggal)
+            ->where('status', '!=', 'Batal');
+
+        if (!empty($stylistId)) {
+            $query->where('stylist_id', $stylistId);
+        }
+
+        $reservasis = $query->get(['jam_mulai', 'jam_selesai']);
+
+        $jamTerisi = [];
+
+        foreach ($daftarSlot as $slot) {
+            $waktuMulai = Carbon::parse($tanggal . ' ' . $slot);
+            $waktuSelesai = $waktuMulai->copy()->addMinutes($durasi);
+
+            // 1. Jika hari ini dan jam sudah lewat, tandai tidak tersedia
+            if ($waktuMulai->isToday() && $waktuMulai->lte($now)) {
+                $jamTerisi[] = $slot;
+                continue;
+            }
+
+            // 2. Jika melewati jam tutup salon (20:00 WIB), tandai tidak tersedia
+            if ($waktuSelesai->gt($jamTutup)) {
+                $jamTerisi[] = $slot;
+                continue;
+            }
+
+            $mulaiStr = $waktuMulai->format('H:i:s');
+            $selesaiStr = $waktuSelesai->format('H:i:s');
+
+            // 3. Cek bentrok dengan reservasi yang sudah ada (hanya jika stylist dipilih)
+            if (!empty($stylistId)) {
+                foreach ($reservasis as $res) {
+                    $resMulai = Carbon::parse($tanggal . ' ' . $res->jam_mulai)->format('H:i:s');
+                    $resSelesai = Carbon::parse($tanggal . ' ' . $res->jam_selesai)->format('H:i:s');
+
+                    if ($resMulai < $selesaiStr && $resSelesai > $mulaiStr) {
+                        $jamTerisi[] = $slot;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return response()->json([
+            'terisi' => array_values(array_unique($jamTerisi)),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $this->autoCancelExpired();

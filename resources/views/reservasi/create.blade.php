@@ -124,18 +124,23 @@
 
                 <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
                     @foreach($slots as $slot)
-                        <label class="cursor-pointer">
+                        <label class="slot-label cursor-pointer">
                             <input type="radio" name="jam_mulai" value="{{ $slot }}"
                                 class="peer sr-only slot-radio"
                                 {{ $selectedSlot === $slot ? 'checked' : '' }} required>
-                            <div class="py-2.5 px-3 rounded-xl border border-noona-blush bg-noona-cream/30 text-center text-sm font-bold text-noona-dark transition
+                            <div class="slot-box py-2.5 px-3 rounded-xl border border-noona-blush bg-noona-cream/30 text-center text-sm font-bold text-noona-dark transition
                                 peer-checked:bg-noona-rose peer-checked:text-white peer-checked:border-noona-rose peer-checked:shadow-sm
-                                hover:bg-noona-blush/40">
+                                hover:bg-noona-blush/40"
+                                data-slot="{{ $slot }}">
                                 {{ $slot }}
                             </div>
                         </label>
                     @endforeach
                 </div>
+
+                <p id="info-slot" class="text-[11px] text-noona-muted mt-2.5">
+                    Mengecek ketersediaan slot jam...
+                </p>
             </div>
 
             {{-- CATATAN TAMBAHAN --}}
@@ -161,8 +166,8 @@
             </div>
 
             {{-- TOMBOL SUBMIT --}}
-            <button type="submit"
-                class="w-full py-3.5 px-6 rounded-2xl bg-noona-rose hover:opacity-95 text-white font-bold text-sm tracking-wide transition shadow-sm">
+            <button type="submit" id="btn-submit"
+                class="w-full py-3.5 px-6 rounded-2xl bg-noona-rose hover:opacity-95 text-white font-bold text-sm tracking-wide transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                 Konfirmasi & Buat Reservasi →
             </button>
         </form>
@@ -173,7 +178,10 @@
 document.addEventListener('DOMContentLoaded', function () {
     const layananSelect = document.getElementById('layanan_id');
     const stylistSelect = document.getElementById('stylist_id');
+    const tanggalInput = document.getElementById('tanggal');
     const slotRadios = document.querySelectorAll('.slot-radio');
+    const infoSlot = document.getElementById('info-slot');
+    const btnSubmit = document.getElementById('btn-submit');
 
     const summaryLayanan = document.getElementById('summary-layanan');
     const summaryWaktu = document.getElementById('summary-waktu');
@@ -204,25 +212,114 @@ document.addEventListener('DOMContentLoaded', function () {
             namaStylist = selectedStylist.getAttribute('data-nama') || 'Bebas';
         }
 
-        let jamMulai = '10:00';
+        let jamMulai = null;
         slotRadios.forEach(radio => {
-            if (radio.checked) {
+            if (radio.checked && !radio.disabled) {
                 jamMulai = radio.value;
             }
         });
 
-        const jamSelesai = hitungJamSelesai(jamMulai, durasi);
-
         if (summaryLayanan) summaryLayanan.textContent = namaLayanan + ' (' + durasi + ' menit)';
-        if (summaryWaktu) summaryWaktu.textContent = 'Jadwal: ' + jamMulai + ' – ' + jamSelesai + ' WIB • Stylist: ' + namaStylist;
         if (summaryHarga) summaryHarga.textContent = formatRupiah(harga);
+
+        if (jamMulai) {
+            const jamSelesai = hitungJamSelesai(jamMulai, durasi);
+            if (summaryWaktu) summaryWaktu.textContent = 'Jadwal: ' + jamMulai + ' – ' + jamSelesai + ' WIB • Stylist: ' + namaStylist;
+            if (btnSubmit) btnSubmit.disabled = false;
+        } else {
+            if (summaryWaktu) summaryWaktu.textContent = 'Tidak ada slot jam tersedia pada tanggal ini • Stylist: ' + namaStylist;
+            if (btnSubmit) btnSubmit.disabled = true;
+        }
     }
 
-    if (layananSelect) layananSelect.addEventListener('change', updateSummary);
-    if (stylistSelect) stylistSelect.addEventListener('change', updateSummary);
+    async function cekKetersediaanSlot() {
+        const tanggal = tanggalInput ? tanggalInput.value : '';
+        const stylistId = stylistSelect ? stylistSelect.value : '';
+        const layananId = layananSelect ? layananSelect.value : '';
+
+        if (!tanggal) return;
+
+        if (infoSlot) {
+            infoSlot.textContent = 'Mengecek ketersediaan slot jam...';
+            infoSlot.className = 'text-[11px] text-noona-muted mt-2.5';
+        }
+
+        try {
+            const params = new URLSearchParams({
+                tanggal: tanggal,
+                stylist_id: stylistId,
+                layanan_id: layananId
+            });
+
+            const response = await fetch(`{{ route('reservasi.cek-slot') }}?${params.toString()}`);
+            const data = await response.json();
+            const jamTerisi = data.terisi || [];
+
+            let adaSlotTerpilih = false;
+            let slotTersediaPertama = null;
+            let jumlahTersedia = 0;
+
+            slotRadios.forEach(radio => {
+                const label = radio.closest('.slot-label');
+                const box = label.querySelector('.slot-box');
+                const slot = box.getAttribute('data-slot');
+
+                if (jamTerisi.includes(slot)) {
+                    radio.disabled = true;
+                    radio.checked = false;
+                    label.classList.remove('cursor-pointer');
+                    label.classList.add('cursor-not-allowed');
+                    box.classList.remove('hover:bg-noona-blush/40', 'bg-noona-cream/30', 'text-noona-dark');
+                    box.classList.add('bg-gray-100', 'text-gray-400', 'border-gray-200', 'line-through');
+                    box.innerHTML = `${slot}<span class="block text-[9px] font-semibold no-underline">Penuh</span>`;
+                } else {
+                    jumlahTersedia++;
+                    radio.disabled = false;
+                    label.classList.remove('cursor-not-allowed');
+                    label.classList.add('cursor-pointer');
+                    box.classList.remove('bg-gray-100', 'text-gray-400', 'border-gray-200', 'line-through');
+                    box.classList.add('hover:bg-noona-blush/40', 'bg-noona-cream/30', 'text-noona-dark');
+                    box.textContent = slot;
+
+                    if (!slotTersediaPertama) slotTersediaPertama = radio;
+                    if (radio.checked) adaSlotTerpilih = true;
+                }
+            });
+
+            // Jika slot yang sebelumnya dipilih ternyata penuh, otomatis pilih slot tersedia pertama
+            if (!adaSlotTerpilih && slotTersediaPertama) {
+                slotTersediaPertama.checked = true;
+            }
+
+            if (infoSlot) {
+                if (jumlahTersedia === 0) {
+                    infoSlot.textContent = 'Semua slot pada tanggal ini sudah penuh atau sudah lewat. Silakan pilih tanggal atau stylist lain.';
+                    infoSlot.className = 'text-[11px] font-semibold text-red-600 mt-2.5';
+                } else if (jamTerisi.length > 0) {
+                    infoSlot.textContent = `${jumlahTersedia} slot tersedia (${jamTerisi.length} slot penuh / tidak tersedia).`;
+                    infoSlot.className = 'text-[11px] text-noona-muted mt-2.5';
+                } else {
+                    infoSlot.textContent = 'Semua slot jam tersedia!';
+                    infoSlot.className = 'text-[11px] font-semibold text-emerald-700 mt-2.5';
+                }
+            }
+        } catch (error) {
+            if (infoSlot) {
+                infoSlot.textContent = 'Gagal memuat ketersediaan jam. Pastikan koneksi aktif lalu coba lagi.';
+                infoSlot.className = 'text-[11px] text-red-600 mt-2.5';
+            }
+        }
+
+        updateSummary();
+    }
+
+    if (layananSelect) layananSelect.addEventListener('change', cekKetersediaanSlot);
+    if (stylistSelect) stylistSelect.addEventListener('change', cekKetersediaanSlot);
+    if (tanggalInput) tanggalInput.addEventListener('change', cekKetersediaanSlot);
     slotRadios.forEach(radio => radio.addEventListener('change', updateSummary));
 
-    updateSummary();
+    // Jalankan pengecekan slot pertama kali saat halaman dibuka
+    cekKetersediaanSlot();
 });
 </script>
 @endsection

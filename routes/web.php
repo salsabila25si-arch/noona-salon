@@ -44,6 +44,7 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
     Route::get('/reservasi', [ReservasiController::class, 'create'])->name('reservasi.create');
     Route::post('/reservasi', [ReservasiController::class, 'store'])->name('reservasi.store');
     Route::get('/reservasi/cek', [ReservasiController::class, 'cek'])->name('reservasi.cek');
+    Route::get('/reservasi/cek-slot', [ReservasiController::class, 'cekSlot'])->name('reservasi.cek-slot');
     Route::get('/reservasi/{kode}', [ReservasiController::class, 'show'])->name('reservasi.show');
     Route::post('/reservasi/{kode}/pembayaran', [ReservasiController::class, 'uploadPembayaran'])->name('reservasi.pembayaran');
 
