@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\ReservasiBerhasilMail;
 use App\Models\Layanan;
 use App\Models\Reservasi;
 use App\Models\Stylist;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -187,6 +189,16 @@ class ReservasiController extends Controller
             'metode_pembayaran' => 'Bayar di Salon',
             'status_pembayaran' => 'Belum Lunas',
         ]);
+
+        // Kirim email tiket reservasi ke akun user yang sedang login
+        if ($user && $user->email) {
+            $reservasi->load(['layanan', 'stylist']);
+            try {
+                Mail::to($user->email)->send(new ReservasiBerhasilMail($reservasi));
+            } catch (\Exception $e) {
+                // Biarkan reservasi tetap sukses walau email gagal terkirim
+            }
+        }
 
         return redirect()->route('reservasi.show', $reservasi->kode)
             ->with('success', 'Reservasi berhasil dibuat!');
